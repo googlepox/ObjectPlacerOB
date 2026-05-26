@@ -36,6 +36,8 @@ namespace ObjectPlacer
 
 		void LoadFormsOnce();
 
+		std::vector<UInt32>       windowPlacements{};
+
 		void            PrintConflicts() const;
 		SwapResult      GetSwapData(TESObjectREFR* a_ref, TESForm* a_base);
 		SwapResult      GetSwapConditionalBase(TESObjectREFR* a_ref, TESForm* a_base);
@@ -58,18 +60,14 @@ namespace ObjectPlacer
 		SwapMap<SwapDataVec>& get_form_map(const std::string& a_str);
 		static void           get_forms(const std::string& a_path, const std::string& a_str, SwapMap<SwapDataVec>& a_map);
 		void                  get_forms(const std::string& a_path, const std::string& a_str, const std::vector<FormIDStr>& a_conditionalIDs);
-		void                  get_transforms(const std::string& a_path, const std::string& a_str);
-		void                  get_transforms(const std::string& a_path, const std::string& a_str, const std::vector<FormIDStr>& a_conditionalIDs);
+		void                  get_windows(const std::string& a_path, const std::string& a_str);
+
+		
 
 		// members
-		SwapMap<SwapDataVec>         swapForms{};
-		SwapMap<SwapDataVec>         swapRefs{};
-		SwapMap<SwapDataConditional> swapFormsConditional{};
-
-		SwapMap<TransformDataVec>         transforms{};
-		SwapMap<TransformDataConditional> transformsConditional{};
-
-		std::unordered_set<std::uint32_t> swappedLeveledItemRefs{};
+		SwapMap<SwapDataVec>         placeForms{};
+		SwapMap<SwapDataVec>         placeRefs{};
+		SwapMap<SwapDataConditional> placeFormsConditional{};
 
 		bool           hasConflicts{ false };
 		std::once_flag init{};

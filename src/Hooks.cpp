@@ -31,8 +31,6 @@ namespace ObjectPlacer
 		if (!sourceRef || !baseForm)
 			return nullptr;
 
-		TESObjectREFR* newRef = sourceRef->Create(true);
-
 		float pos[3] =
 		{
 			worldPos.x,
@@ -49,32 +47,26 @@ namespace ObjectPlacer
 
 		TESObjectCELL* cell = sourceRef->parentCell;
 
+
+		TESObjectREFR* newRef = sourceRef->Create(true);
+
 		if (newRef)
 		{
-			// 1. Assign identity
 			newRef->baseForm = baseForm;
 
-			// 2. Set coordinates
 			newRef->posX = pos[0];
 			newRef->posY = pos[1];
 			newRef->posZ = pos[2];
 
-			// 3. Set orientation
 			newRef->rotX = rot[0];
 			newRef->rotY = rot[1];
 			newRef->rotZ = rot[2];
 
-			// 4. Link to world (Critical Step)
-			// If you don't assign it to a cell, the engine's update loop will ignore it
 			newRef->parentCell = cell;
 
-			// 5. Activate it
-			// This tells the engine to register the reference and build its 3D model
-			//newRef->flags |= TESForm::kFormFlags_Active;
 			newRef->Update3D();
 			newRef->UpdateLights();
 			newRef->UpdateNiNode();
-			_MESSAGE("Spawned light");
 		}
 
 		return newRef;
@@ -108,7 +100,6 @@ namespace ObjectPlacer
 
 		TESWorldSpace* world = nullptr;
 
-		// exterior cells use worldspaces
 		if (cell && !cell->IsInterior())
 		{
 			world = cell->worldSpace;
@@ -118,26 +109,18 @@ namespace ObjectPlacer
 
 		if (newRef)
 		{
-			// 1. Assign identity
 			newRef->baseForm = baseForm;
 
-			// 2. Set coordinates
 			newRef->posX = pos[0];
 			newRef->posY = pos[1];
 			newRef->posZ = pos[2];
 
-			// 3. Set orientation
 			newRef->rotX = rot[0];
 			newRef->rotY = rot[1];
 			newRef->rotZ = rot[2];
 
-			// 4. Link to world (Critical Step)
-			// If you don't assign it to a cell, the engine's update loop will ignore it
 			newRef->parentCell = cell;
 
-			// 5. Activate it
-			// This tells the engine to register the reference and build its 3D model
-			//newRef->flags |= TESForm::kFormFlags_Active;
 			newRef->Update3D();
 			newRef->UpdateLights();
 			newRef->UpdateNiNode();
@@ -148,7 +131,6 @@ namespace ObjectPlacer
 
 	bool IsWindowTexture(const char* fileName)
 	{
-		// Search for the pattern anywhere in the string
 		std::regex pattern("window.*L\\.dds$", std::regex_constants::icase);
 
 		return std::regex_search(fileName, pattern);
@@ -224,7 +206,6 @@ namespace ObjectPlacer
 		if (!rtti || !rtti->name)
 			return nullptr;
 
-		// ---- Shape ----
 		if (strcmp(rtti->name, "NiTriShape") == 0)
 		{
 			NiTriShape* shape = (NiTriShape*)obj;
@@ -235,7 +216,6 @@ namespace ObjectPlacer
 			}
 		}
 
-		// ---- Node ----
 		else if (strcmp(rtti->name, "NiNode") == 0)
 		{
 			NiNode* node = (NiNode*)obj;
@@ -277,7 +257,6 @@ namespace ObjectPlacer
 		float cy = cosf(ry), sy = sinf(ry);
 		float cz = cosf(rz), sz = sinf(rz);
 
-		// ZYX rotation (standard game convention)
 		float m11 = cy * cz;
 		float m12 = sx * sy * cz - cx * sz;
 		float m13 = cx * sy * cz + sx * sz;
@@ -328,7 +307,6 @@ namespace ObjectPlacer
 		};
 	}
 
-	// Minimal Union-Find
 	struct UF
 	{
 		std::vector<int> p;
@@ -361,7 +339,6 @@ namespace ObjectPlacer
 		return (dx * dx) + (dy * dy) + (dz * dz);
 	}
 
-	// Returns the actual distance
 	inline float Dist(const NiPoint3& a, const NiPoint3& b)
 	{
 		return sqrtf(DistSq(a, b));
@@ -371,26 +348,21 @@ namespace ObjectPlacer
 	{
 		NiPoint3 v1 = b - a;
 		NiPoint3 v2 = c - a;
-		// Cross product
 		NiPoint3 res;
 		res.x = v1.y * v2.z - v1.z * v2.y;
 		res.y = v1.z * v2.x - v1.x * v2.z;
 		res.z = v1.x * v2.y - v1.y * v2.x;
-		// Normalize (Optional but recommended)
 		return res;
 	}
 
 	NiPoint3 GetWorldCenter(NiTriShape* shape, NiPoint3 localCenter)
 	{
-		// Access the members directly from the shape's world transform fields
-		float* rot = (float*)&shape->m_worldRotate; // Treat the matrix as a float array
+		float* rot = (float*)&shape->m_worldRotate;
 		NiVector3& trans = shape->m_worldTranslate;
 		float scale = shape->m_worldScale;
 
-		// Perform Matrix * Vector * Scale + Translation
 		NiPoint3 worldCenter;
 
-		// Matrix is 3x3 (row-major: index 0,1,2 = row 0, etc.)
 		worldCenter.x = ((rot[0] * localCenter.x + rot[1] * localCenter.y + rot[2] * localCenter.z) * scale) + trans.x;
 		worldCenter.y = ((rot[3] * localCenter.x + rot[4] * localCenter.y + rot[5] * localCenter.z) * scale) + trans.y;
 		worldCenter.z = ((rot[6] * localCenter.x + rot[7] * localCenter.y + rot[8] * localCenter.z) * scale) + trans.z;
@@ -426,40 +398,28 @@ namespace ObjectPlacer
 		std::vector<NiPoint3> results;
 		for (int t = 0; t < data->GetNumTris(); t += 2)
 		{
-			// 1. Get the 4 vertices (this assumes a standard quad-mesh window)
 			NiPoint3 v[4] = { verts[tris[t * 3 + 0]], verts[tris[t * 3 + 1]], verts[tris[t * 3 + 2]], verts[tris[(t + 1) * 3 + 2]] };
 
-			// 2. Geometry Constraint: Aspect Ratio
-			// Window panes are roughly square; slats are long and thin.
 			float width = Dist(v[0], v[1]);
 			float height = Dist(v[1], v[2]);
 			float ratio = (width > height) ? (width / height) : (height / width);
 
-			// If the ratio is > 3.0, it's likely a slat or frame component
-			//if (ratio > 3.0f) continue;
 
-			// 3. Geometry Constraint: Normal Alignment
-			// Calculate the normal of the quad to ensure it faces 'outward'
 			NiPoint3 normal = CalculateNormal(v[0], v[1], v[2]);
 
-			// If the normal is pointing 'up' or 'down' (e.g., Z > 0.9), it's a floor/roof ledge
-			//if (abs(normal.z) > 0.9f) continue;
 
-			// 4. Calculate centroid and transform to world space
 			NiPoint3 localCenter = (v[0] + v[1] + v[2] + v[3]) * 0.25f;
 			results.push_back(GetWorldCenter(shape, localCenter));
 		}
 		return results;
 	}
 	
-	// Helper to use as key in unordered_map
 	struct GridKey
 	{
 		int x, y, z;
 		bool operator==(const GridKey& o) const { return x == o.x && y == o.y && z == o.z; }
 	};
 
-	// Custom hasher for GridKey
 	struct GridHasher
 	{
 		size_t operator()(const GridKey& k) const
@@ -475,10 +435,9 @@ namespace ObjectPlacer
 		int count = 0;
 	};
 
-	// Group centroids by their surface normal (the direction they face)
 	struct FacadeKey
 	{
-		int nx, ny, nz; // Rounded normal components
+		int nx, ny, nz;
 		bool operator==(const FacadeKey& o) const { return nx == o.nx && ny == o.ny && nz == o.nz; }
 	};
 
@@ -503,7 +462,6 @@ namespace ObjectPlacer
 		n.y = c.sumNormal.y / c.count;
 		n.z = c.sumNormal.z / c.count;
 
-		// Normalize the result to get a unit vector
 		float mag = sqrtf(n.x * n.x + n.y * n.y + n.z * n.z);
 		if (mag > 0.0001f)
 		{
@@ -526,9 +484,7 @@ namespace ObjectPlacer
 			NiPoint3 localCenter = (v[0] + v[1] + v[2]) * (1.0f / 3.0f);
 			NiPoint3 worldPos = GetWorldCenter(shape, localCenter);
 
-			// --- ADD THIS: Calculate Normal ---
 			NiPoint3 triNormal = CalculateNormal(v[0], v[1], v[2]);
-			// ----------------------------------
 
 			GridKey key = { (int)(worldPos.x / cellSize), (int)(worldPos.y / cellSize), (int)(worldPos.z / cellSize) };
 
@@ -537,16 +493,13 @@ namespace ObjectPlacer
 			c.sumPos.y += worldPos.y;
 			c.sumPos.z += worldPos.z;
 
-			// --- ADD THIS: Accumulate Normal ---
 			c.sumNormal.x += triNormal.x;
 			c.sumNormal.y += triNormal.y;
 			c.sumNormal.z += triNormal.z;
-			// -----------------------------------
 
 			c.count++;
 		}
 
-		// 4. Finalize centroids
 		std::vector<WindowCluster> results;
 		for (auto const& [key, c] : buckets)
 		{
@@ -554,7 +507,6 @@ namespace ObjectPlacer
 			{
 				NiPoint3 pos = { c.sumPos.x / c.count, c.sumPos.y / c.count, c.sumPos.z / c.count };
 
-				// Normalize the accumulated normal
 				NiPoint3 norm = { c.sumNormal.x / c.count, c.sumNormal.y / c.count, c.sumNormal.z / c.count };
 				float mag = sqrtf(norm.x * norm.x + norm.y * norm.y + norm.z * norm.z);
 				if (mag > 0.0001f) { norm.x /= mag; norm.y /= mag; norm.z /= mag; }
@@ -573,18 +525,15 @@ namespace ObjectPlacer
 
 		for (auto& cluster : windowClusters)
 		{
-			// Use the normal we already calculated!
 			NiPoint3 n = cluster.normal;
 			FacadeKey key = { (int)(n.x * 5), (int)(n.y * 5), (int)(n.z * 5) };
 
-			// Aggregate positions
 			facades[key].x += cluster.position.x;
 			facades[key].y += cluster.position.y;
 			facades[key].z += cluster.position.z;
 			counts[key]++;
 		}
 
-		// Spawn one light per building side
 		for (auto const& [key, sum] : facades)
 		{
 			int count = counts[key];
@@ -594,11 +543,9 @@ namespace ObjectPlacer
 	}
 
 
-	// Returns one centroid per connected window cluster.
-	// proximitySq: vertices closer than this (Oblivion units²) are pre-merged.
 	std::vector<NiPoint3> ClusterWindowCentroids(
 		NiTriShape* shape,
-		float proximitySq = 4.0f)   // ~2 unit radius – tune per mesh scale
+		float proximitySq = 4.0f)
 	{
 		auto worldVerts = GetWorldVertices(shape);
 		if (worldVerts.empty()) return {};
@@ -606,14 +553,11 @@ namespace ObjectPlacer
 		int N = (int)worldVerts.size();
 		UF uf(N);
 
-		// (a) proximity pass – weld vertices that are nearly co-located
-		//     O(N²) is fine for typical window meshes (< a few hundred verts)
 		for (int i = 0; i < N; ++i)
 			for (int j = i + 1; j < N; ++j)
 				if (DistSq(worldVerts[i], worldVerts[j]) < proximitySq)
 					uf.unite(i, j);
 
-		// (b) connectivity pass – merge across shared triangle edges
 		auto* data = static_cast<NiTriShapeData*>(shape->geomData);
 		if (data->m_pusTriList)
 		{
@@ -627,7 +571,6 @@ namespace ObjectPlacer
 			}
 		}
 
-		// (c) accumulate centroid per root
 		std::unordered_map<int, std::pair<NiPoint3, int>> groups;
 		for (int i = 0; i < N; ++i)
 		{
@@ -650,7 +593,7 @@ namespace ObjectPlacer
 
 	void PlaceWindowLights(TESObjectREFR* buildingRef, NiTriShape* windowShape,
 		TESForm* form,
-		float nudgeOutward = 0.0f) // push light inside slightly
+		float nudgeOutward = 0.0f)
 	{
 		auto centroids = GetWindowCentroids2(windowShape);
 
@@ -663,21 +606,35 @@ namespace ObjectPlacer
 		{
 
 			ThisStdCall(originalAddressREFR, a_ref);
-			if (g_processedRefs.contains(a_ref->refID))
+			Manager::GetSingleton()->LoadFormsOnce();
+			if (g_processedRefs.contains(a_ref->refID) || !a_ref)
 				return;
-			NiNode* node = a_ref->GetNiNode();
-			if (!node)
-				return;
-			NiTriShape* tri = CheckNodes(node, "GlassWindow");
-			if (tri)
+
+			std::vector<UInt32> windowPlacements = Manager::GetSingleton()->windowPlacements;
+			if (!windowPlacements.empty())
 			{
-				NiPoint3 refPos(
-					a_ref->posX,
-					a_ref->posY,
-					a_ref->posZ
-				);
-				TESForm* form = LookupFormByID(0x272EA);
-				GroupAndSpawnLights(a_ref, form, tri);
+				for (UInt32 placement : windowPlacements)
+				{
+					NiNode* node = a_ref->GetNiNode();
+					if (!node)
+						return;
+					NiTriShape* tri = CheckNodes(node, "GlassWindow");
+					if (tri)
+					{
+						TESForm* form = LookupFormByID(placement);
+						GroupAndSpawnLights(a_ref, form, tri);
+					}
+				}
+				const auto& [swapBase, transformData] = Manager::GetSingleton()->GetSwapData(a_ref, a_ref->baseForm);
+				if (swapBase)
+				{
+					NiVector3 refPos(
+						a_ref->posX,
+						a_ref->posY,
+						a_ref->posZ
+					);
+					SpawnObjectAtPos(a_ref, (TESForm*)swapBase, refPos);
+				}
 			}
 			g_processedRefs.insert(a_ref->refID);
 		}

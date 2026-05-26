@@ -47,7 +47,6 @@ void MessageHandler(OBSEMessagingInterface::Message* msg)
 	switch (msg->type)
 	{
 	case OBSEMessagingInterface::kMessage_PostLoad:
-		
 		break;
 	case OBSEMessagingInterface::kMessage_PreLoadGame:
 		break;
