@@ -1,0 +1,4 @@
+LIBRARY	"ObjectPlacerOB"
+EXPORTS
+OBSEPlugin_Query
+OBSEPlugin_Load
